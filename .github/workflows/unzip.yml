@@ -1,0 +1,26 @@
+name: Unzip site
+"on": [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract site to repo root
+        run: |
+          set -e
+          if [ ! -f github-site.zip ]; then echo no-zip; exit 0; fi
+          mkdir -p /tmp/site
+          unzip -q -o github-site.zip -d /tmp/site
+          find /tmp/site -maxdepth 3 -print
+          SRC=/tmp/site
+          if [ -f /tmp/site/github/index.html ]; then SRC=/tmp/site/github; elif [ ! -f /tmp/site/index.html ]; then FOUND=$(find /tmp/site -name index.html -printf '%d %h\n' | sort -n | head -1 | cut -d' ' -f2-); if [ -n "$FOUND" ]; then SRC="$FOUND"; fi; fi
+          echo "SRC=$SRC"
+          cp -a "$SRC"/. .
+          rm -f github-site.zip .github/workflows/unzip.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy static site contents to repo root" || exit 0
+          git push
